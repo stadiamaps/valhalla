@@ -284,6 +284,13 @@ TEST(Standalone, GolfCartParkingAisleTransitionCosts) {
   EXPECT_FLOAT_EQ(forward.cost, 30.0f);
   EXPECT_FLOAT_EQ(reverse.cost, 30.0f);
 
+  const auto skipped_forward = costing->TransitionCost(&aisle, &node, label, {}, {}, true, true);
+  const auto skipped_reverse =
+      costing->TransitionCostReverse(0, &node, &approach, &aisle, label, {}, {}, false,
+                                     sif::InternalTurn::kNoTurn, false, true);
+  EXPECT_FLOAT_EQ(skipped_forward.cost, 0.0f);
+  EXPECT_FLOAT_EQ(skipped_reverse.cost, 0.0f);
+
   node.set_type(baldr::NodeType::kGate);
   const auto gated_forward = costing->TransitionCost(&aisle, &node, label, {}, {}, true);
   const auto gated_reverse = costing->TransitionCostReverse(0, &node, &approach, &aisle, label, {},

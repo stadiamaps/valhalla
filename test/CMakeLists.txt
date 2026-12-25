@@ -13,6 +13,11 @@ set(INSTALL_GTEST ${INSTALL_TEST_LIB})
 
 add_subdirectory(${VALHALLA_SOURCE_DIR}/third_party/googletest ${CMAKE_BINARY_DIR}/googletest)
 
+# utrecht_tiles and run-scripts run the Python scripts, with or without the bindings
+if(NOT Python_FOUND)
+  find_package(Python COMPONENTS Interpreter)
+endif()
+
 set_target_properties(gtest PROPERTIES FOLDER "Dependencies")
 set_target_properties(gtest_main PROPERTIES FOLDER "Dependencies")
 set_target_properties(gmock PROPERTIES FOLDER "Dependencies")
@@ -89,7 +94,7 @@ set(tests aabb2 access_restriction actor admin attributes_controller configurati
   distanceapproximator double_bucket_queue edgecollapser edgeinfo edgestatus ellipse encode
   enhancedtrippath factory graphid graphtile hilbert graphtileheader gridded_data grid_range_query grid_traversal instructions json laneconnectivity linesegment2 logging maneuversbuilder map_matcher_factory mapmatch_config
   narrative_dictionary nodeinfo nodetransition obb2 openlr optimizer parse_request point2 pointll pointtileindex
-  polyline2 predictedspeeds queue routing sample sequence sign signs statsd streetname streetnames streetnames_factory
+  polyline2 predictedspeeds queue routing sample sequence sign signs statsd street_name_hint streetname streetnames streetnames_factory
   streetnames_us streetname_us tilehierarchy tiles transitdeparture transitroute transitschedule
   transitstop turn turnlanes util_midgard util_skadi vector2 verbal_text_formatter verbal_text_formatter_us
   verbal_text_formatter_us_co verbal_text_formatter_us_tx viterbi_search compression traffictile
@@ -363,11 +368,11 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/test/data/nh_ar_tiles/2/000/765/07
 add_custom_target(nh_ar_tiles DEPENDS ${CMAKE_BINARY_DIR}/test/data/nh_ar_tiles/2/000/765/074.gph)
 set_target_properties(nh_ar_tiles PROPERTIES FOLDER "Tests")
 
-# we have to skip this on windows, it automatically resolves whatever locales it has installed
-if(NOT WIN32)
+# FreeBSD and Windows use the installed system locales.
+if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
   file(GLOB locales "${VALHALLA_SOURCE_DIR}/locales/*.json")
   add_custom_command(OUTPUT .locales.timestamp
-    COMMAND /bin/bash -ec "for loc in $(jq --raw-output .posix_locale *.json); do \
+    COMMAND bash -ec "for loc in $(jq --raw-output .posix_locale *.json); do \
          $<$<NOT:$<BOOL:${APPLE}>>:  localedef -i $\{loc\%.\*\} -f $\{loc\#\#\*.\} ./$\{loc\}   ; > \
          $<$<BOOL:${APPLE}>:         localedef -i /usr/share/locale/$\{loc\} ./$\{loc\} || true ; > \
        done \
@@ -420,7 +425,7 @@ endforeach()
 
 ## Run test dependencies
 ## TODO: fix apple and windows tests!
-if(NOT APPLE AND NOT WIN32)
+if(TARGET localedef AND NOT APPLE)
   add_dependencies(run-util_odin localedef)
   add_dependencies(run-narrativebuilder localedef)
 endif()
@@ -454,7 +459,9 @@ if(ENABLE_DATA_TOOLS)
   if(ENABLE_HTTP AND ENABLE_SERVICES)
     # http_tiles needs the proper .tar file with index.bin; run-scripts is a run-time setup step
     add_dependencies(http_tiles utrecht_tiles)
-    add_dependencies(run-http_tiles run-scripts)
+    if(Python_FOUND)
+      add_dependencies(run-http_tiles run-scripts)
+    endif()
   endif()
 endif()
 
